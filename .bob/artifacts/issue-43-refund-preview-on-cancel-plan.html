@@ -1,0 +1,149 @@
+
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Issue #43: Refund Preview on Cancel Plan</title>
+<style>
+  body {
+    margin: 0;
+    padding: 32px 16px;
+    background-color: #ffffff;
+    color: #1f2328;
+    font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .container {
+    max-width: 760px;
+    margin: 0 auto;
+  }
+  .header {
+    margin-bottom: 24px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #e5e7eb;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    font-size: 12px;
+    font-weight: 500;
+    color: #3b82d4;
+    background-color: #f7f8fa;
+    border: 1px solid #e5e7eb;
+    border-radius: 4px;
+    margin-bottom: 8px;
+  }
+  h1 {
+    font-size: 22px;
+    font-weight: 600;
+    margin: 0 0 8px 0;
+    color: #1f2328;
+  }
+  h2 {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 24px 0 12px 0;
+    color: #1f2328;
+  }
+  p {
+    margin: 0 0 16px 0;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0;
+    font-size: 13px;
+  }
+  th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border: 1px solid #e5e7eb;
+    vertical-align: top;
+  }
+  th {
+    background-color: #f7f8fa;
+    font-weight: 600;
+  }
+  ul, ol {
+    margin: 0 0 16px 0;
+    padding-left: 20px;
+  }
+  li {
+    margin-bottom: 6px;
+  }
+  .footer {
+    margin-top: 32px;
+    padding-top: 12px;
+    border-top: 1px solid #e5e7eb;
+    text-align: center;
+    font-size: 12px;
+    color: #57606a;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="badge">Draft · Reviewed</div>
+    <h1>Issue #43: Refund Preview on Cancel</h1>
+  </div>
+
+  <h2>Summary</h2>
+  <p>The cancellation workflow is updated with a read-only backend endpoint <code>GET /bookings/{booking_id}/cancellation-preview</code> that calculates refund, fee, and travel credit breakdown across four time tiers before cancellation is confirmed. The 1 to under 3 day tier is finalized at 0% refund, 50% fee, and 50% credit. If the preview fails to load, the modal presents a graceful fallback disclaimer while keeping cancellation unblocked, and upon successful cancellation, the toast reflects the calculated refund breakdown.</p>
+
+  <h2>Key Decisions</h2>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:25%">Decision</th>
+        <th style="width:35%">Choice</th>
+        <th style="width:40%">Rationale</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Tier Breakdown (1–3 Days)</strong></td>
+        <td>0% refund, 50% fee, 50% travel credit</td>
+        <td>Resolves the 50% discrepancy in the issue with an equal split between fee and credit.</td>
+      </tr>
+      <tr>
+        <td><strong>Preview Failure Fallback</strong></td>
+        <td>Show disclaimer &amp; keep cancel enabled</td>
+        <td>Ensures travellers are never blocked from cancelling if preview endpoint encounters an error.</td>
+      </tr>
+      <tr>
+        <td><strong>Post-Cancellation Feedback</strong></td>
+        <td>Dynamic success toast with refund amount</td>
+        <td>Leverages cached preview data to immediately reinforce transparency and reassure the traveller.</td>
+      </tr>
+      <tr>
+        <td><strong>Departure Time Handling</strong></td>
+        <td>Under 24h = same-day forfeit; parse strings as UTC</td>
+        <td>Matches seeded date formats and eliminates timezone ambiguity across planetary routes.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>Open Items</h2>
+  <ul>
+    <li>Confirm whether travel credit vouchers should be recorded in future wallet/voucher service milestones.</li>
+    <li>Verify that unit tests cover all boundary conditions for 24h, 72h, and 7d thresholds with integer rounding.</li>
+  </ul>
+
+  <h2>Next Steps</h2>
+  <ol>
+    <li><strong>Backend Service &amp; Schemas:</strong> Implement <code>CancellationPreview</code> schema and <code>get_cancellation_preview</code> in <code>services/booking.py</code>.</li>
+    <li><strong>Backend Unit Tests:</strong> Add test cases covering all 4 tiers, UTC/naive date parsing, and error statuses in <code>tests/test_services.py</code>.</li>
+    <li><strong>Backend REST Route:</strong> Expose <code>GET /bookings/{booking_id}/cancellation-preview</code> above <code>FastApiMCP(app)</code> in <code>server.py</code> and add REST tests.</li>
+    <li><strong>Frontend API &amp; Types:</strong> Add <code>CancellationPreview</code> interface to <code>types/index.ts</code> and <code>getCancellationPreview</code> in <code>api.ts</code>.</li>
+    <li><strong>Frontend UI:</strong> Create cancellation breakdown component in <code>components/bookings/</code> and update <code>MyBookings.tsx</code> with preview state, fallback message, and dynamic toast.</li>
+    <li><strong>Verification:</strong> Run <code>verify</code> checks (pytest, lint, typecheck, build) to ensure zero regressions.</li>
+  </ol>
+
+  <div class="footer">
+    Made with IBM Bob
+  </div>
+</div>
+</body>
+</html>

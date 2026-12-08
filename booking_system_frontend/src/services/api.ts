@@ -2,6 +2,7 @@ import axios from 'axios';
 import type {
   Flight,
   Booking,
+  CancellationPreview,
   User,
   BookingRequest,
   UserRegistration,
@@ -142,6 +143,18 @@ export const cancelBooking = async (
 ): Promise<Booking | ErrorResponse> => {
   const response = await api.post<Booking | ErrorResponse>(
     `/cancel/${bookingId}`
+  );
+  return response.data;
+};
+
+/**
+ * Preview the refund, fee and travel credit for cancelling a booking now (read-only)
+ */
+export const getCancellationPreview = async (
+  bookingId: number
+): Promise<CancellationPreview> => {
+  const response = await api.get<CancellationPreview>(
+    `/bookings/${bookingId}/cancellation-preview`
   );
   return response.data;
 };

@@ -27,6 +27,18 @@ export interface Booking {
   price_paid: number;
 }
 
+export interface CancellationPreview {
+  booking_id: number;
+  price_paid: number;
+  tier: 'full_refund' | 'partial_refund' | 'credit_only' | 'non_refundable';
+  tier_label: string;
+  policy_text: string;
+  refund_amount: number;
+  fee_amount: number;
+  credit_amount: number;
+  not_returned_amount: number;
+}
+
 export interface User {
   user_id: number;
   name: string;

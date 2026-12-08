@@ -414,6 +414,55 @@ class TestCancelEndpoint:
         assert data["error_code"] == "BOOKING_NOT_FOUND"
 
 
+class TestCancellationPreviewEndpoint:
+    """Test /bookings/{booking_id}/cancellation-preview endpoint."""
+
+    def _make_booking(self, client, db_session, sample_user_data, status="booked"):
+        user_id = client.post("/register", json=sample_user_data).json()["user_id"]
+        db_session.add(Flight(
+            origin="Earth", destination="Mars",
+            departure_time="2099-01-01T08:00:00Z", arrival_time="2099-01-01 17:00",
+            base_price=1000000,
+            economy_seats_available=4, business_seats_available=3, galaxium_seats_available=1
+        ))
+        db_session.commit()
+        flight = db_session.query(Flight).first()
+        db_session.add(Booking(
+            user_id=user_id, flight_id=flight.flight_id, status=status,
+            booking_time="2099-01-01 10:00", seat_class="economy", price_paid=1000000
+        ))
+        db_session.commit()
+        return db_session.query(Booking).first()
+
+    def test_preview_success(self, client, db_session, sample_user_data):
+        booking = self._make_booking(client, db_session, sample_user_data)
+
+        response = client.get(f"/bookings/{booking.booking_id}/cancellation-preview")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["booking_id"] == booking.booking_id
+        assert data["tier"] == "full_refund"
+        assert data["refund_amount"] == 1000000
+        assert data["fee_amount"] == 0
+        assert data["credit_amount"] == 0
+        assert data["not_returned_amount"] == 0
+
+        db_session.refresh(booking)
+        assert booking.status == "booked"
+
+    def test_preview_not_found(self, client, db_session):
+        response = client.get("/bookings/999/cancellation-preview")
+        assert response.status_code == 404
+        assert response.json()["detail"]["error_code"] == "BOOKING_NOT_FOUND"
+
+    def test_preview_already_cancelled(self, client, db_session, sample_user_data):
+        booking = self._make_booking(client, db_session, sample_user_data, status="cancelled")
+
+        response = client.get(f"/bookings/{booking.booking_id}/cancellation-preview")
+        assert response.status_code == 409
+        assert response.json()["detail"]["error_code"] == "ALREADY_CANCELLED"
+
+
 class TestHealthEndpoint:
     """Test health check endpoint."""
 
