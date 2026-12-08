@@ -1,9 +1,10 @@
 from datetime import datetime, timezone
+from typing import cast
 
 from sqlalchemy.orm import Session
 
 from models import Booking, Flight, User
-from schemas import BookingOut, ErrorResponse, SeatClass
+from schemas import BookingOut, CancellationPreview, ErrorResponse, SeatClass
 
 # Price multipliers for each seat class
 SEAT_CLASS_MULTIPLIERS = {
@@ -121,6 +122,97 @@ def cancel_booking(db: Session, booking_id: int) -> BookingOut | ErrorResponse:
     db.commit()
     db.refresh(booking)
     return BookingOut.model_validate(booking)
+
+
+# Cancellation policy tiers: (min days to departure, tier, badge, refund %, fee %, credit %).
+# Whatever is not refund, fee or credit is forfeited.
+CANCELLATION_TIERS = [
+    (7.0, "7+ Days Out", "Full Refund ✓", 100, 0, 0),
+    (3.0, "3-6 Days Out", "Partial Refund", 75, 10, 15),
+    (1.0, "1-2 Days Out", "Non-refundable (Credit Only)", 0, 50, 50),
+    (float("-inf"), "Same-day", "Non-refundable", 0, 0, 0),
+]
+
+
+def parse_datetime(dt_str: str) -> datetime:
+    """Parse 'YYYY-MM-DD HH:MM' or ISO 8601 ('YYYY-MM-DDTHH:MM:SSZ') into an aware UTC datetime.
+
+    Naive values are assumed to be UTC.
+    """
+    parsed = datetime.fromisoformat(dt_str.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def get_cancellation_preview(
+    db: Session, booking_id: int, now_override: datetime | None = None
+) -> CancellationPreview | ErrorResponse:
+    """Estimate the refund / fee / travel credit / forfeit if the booking were cancelled now.
+
+    `now_override` exists for tests only and is deliberately not exposed by the REST route.
+    """
+    booking = db.query(Booking).filter(Booking.booking_id == booking_id).first()
+    if not booking:
+        return ErrorResponse(
+            error="Booking not found",
+            error_code="BOOKING_NOT_FOUND",
+            details=f"Booking with ID {booking_id} not found. Please verify the booking_id."
+        )
+
+    if booking.status == "cancelled":
+        return ErrorResponse(
+            error="Booking already cancelled",
+            error_code="ALREADY_CANCELLED",
+            details=f"Booking {booking_id} is already cancelled, so there is nothing to preview."
+        )
+
+    flight = db.query(Flight).filter(Flight.flight_id == booking.flight_id).first()
+    if not flight:
+        return ErrorResponse(
+            error="Flight not found",
+            error_code="FLIGHT_NOT_FOUND",
+            details=f"The flight for booking {booking_id} could not be found."
+        )
+
+    departure_time = cast(str, flight.departure_time)
+    try:
+        departure = parse_datetime(departure_time)
+    except ValueError:
+        return ErrorResponse(
+            error="Invalid departure time",
+            error_code="INVALID_DEPARTURE_TIME",
+            details=f"Flight {flight.flight_id} has an unparseable departure_time '{departure_time}'."
+        )
+
+    now = now_override or datetime.now(tz=timezone.utc)
+    days_to_departure = (departure - now).total_seconds() / 86400
+
+    tier, badge, refund_pct, fee_pct, credit_pct = next(
+        t[1:] for t in CANCELLATION_TIERS if days_to_departure >= t[0]
+    )
+
+    price = cast(int, booking.price_paid)
+    refund = price * refund_pct // 100
+    fee = price * fee_pct // 100
+    credit = price * credit_pct // 100
+    forfeit = price - refund - fee - credit  # Absorbs rounding remainders
+
+    return CancellationPreview(
+        policy_tier=tier,
+        policy_badge=badge,
+        price_paid=price,
+        refund_amount=refund,
+        fee_amount=fee,
+        travel_credit_amount=credit,
+        forfeit_amount=forfeit,
+        refund_percent=refund_pct,
+        fee_percent=fee_pct,
+        credit_percent=credit_pct,
+        forfeit_percent=100 - refund_pct - fee_pct - credit_pct,
+        departure_time=departure_time,
+        days_to_departure=round(days_to_departure, 2),
+    )
 
 
 def get_bookings(db: Session, user_id: int) -> list[BookingOut]:

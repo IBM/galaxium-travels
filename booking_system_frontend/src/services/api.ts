@@ -5,6 +5,7 @@ import type {
   User,
   BookingRequest,
   UserRegistration,
+  CancellationPreview,
   ErrorResponse,
   Quote,
   Hold,
@@ -131,6 +132,18 @@ export const bookFlight = async (
  */
 export const getUserBookings = async (userId: number): Promise<Booking[]> => {
   const response = await api.get<Booking[]>(`/bookings/${userId}`);
+  return response.data;
+};
+
+/**
+ * Preview the estimated refund breakdown for cancelling a booking
+ */
+export const getCancellationPreview = async (
+  bookingId: number
+): Promise<CancellationPreview | ErrorResponse> => {
+  const response = await api.get<CancellationPreview | ErrorResponse>(
+    `/bookings/${bookingId}/cancellation-preview`
+  );
   return response.data;
 };
 

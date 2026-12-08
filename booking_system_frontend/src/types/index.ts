@@ -46,6 +46,23 @@ export interface UserRegistration {
   email: string;
 }
 
+// Estimated refund breakdown for cancelling a booking now (no money moves)
+export interface CancellationPreview {
+  policy_tier: string;
+  policy_badge: string;
+  price_paid: number;
+  refund_amount: number;
+  fee_amount: number;
+  travel_credit_amount: number;
+  forfeit_amount: number;
+  refund_percent: number;
+  fee_percent: number;
+  credit_percent: number;
+  forfeit_percent: number;
+  departure_time: string;
+  days_to_departure: number;
+}
+
 export interface ErrorResponse {
   success: false;
   error: string;

@@ -1,0 +1,286 @@
+
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Galaxium Travels — Frontend Onboarding Guide</title>
+<style>
+  body {
+    margin: 0;
+    padding: 32px 16px;
+    background-color: #ffffff;
+    color: #1f2328;
+    font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .container {
+    max-width: 760px;
+    margin: 0 auto;
+  }
+  h1 {
+    font-size: 24px;
+    font-weight: 600;
+    margin: 0 0 8px 0;
+    color: #1f2328;
+  }
+  .subtitle {
+    font-size: 14px;
+    color: #57606a;
+    margin-bottom: 24px;
+  }
+  h2 {
+    font-size: 18px;
+    font-weight: 600;
+    margin: 28px 0 12px 0;
+    border-bottom: 1px solid #e5e7eb;
+    padding-bottom: 6px;
+  }
+  h3 {
+    font-size: 15px;
+    font-weight: 600;
+    margin: 16px 0 8px 0;
+  }
+  p {
+    margin: 0 0 12px 0;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0 20px 0;
+    font-size: 13px;
+  }
+  th, td {
+    padding: 8px 10px;
+    border: 1px solid #e5e7eb;
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background-color: #f7f8fa;
+    font-weight: 600;
+  }
+  code {
+    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 12px;
+    background-color: #f7f8fa;
+    padding: 2px 4px;
+    border-radius: 3px;
+    border: 1px solid #e5e7eb;
+  }
+  pre {
+    background-color: #f7f8fa;
+    border: 1px solid #e5e7eb;
+    border-radius: 4px;
+    padding: 12px;
+    overflow-x: auto;
+    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.5;
+    margin: 12px 0 16px 0;
+  }
+  .callout {
+    background-color: #f7f8fa;
+    border-left: 3px solid #3b82d4;
+    padding: 12px 14px;
+    margin: 16px 0;
+    border-radius: 0 4px 4px 0;
+  }
+  .callout-title {
+    font-weight: 600;
+    margin-bottom: 4px;
+    color: #1f2328;
+  }
+  .callout-warning {
+    border-left-color: #f59e0b;
+  }
+  ul, ol {
+    margin: 0 0 12px 0;
+    padding-left: 20px;
+  }
+  li {
+    margin-bottom: 4px;
+  }
+  .footer {
+    text-align: center;
+    font-size: 12px;
+    color: #57606a;
+    border-top: 1px solid #e5e7eb;
+    padding-top: 16px;
+    margin-top: 36px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Galaxium Travels — Frontend Onboarding Guide</h1>
+  <div class="subtitle">Architecture, UI component mapping, and React 19 concepts for experienced Angular developers.</div>
+
+  <h2>1. Angular to React Rosetta Stone</h2>
+  <p>Galaxium Travels is built with React 19, TypeScript, Vite, and Tailwind CSS. The following table maps familiar Angular concepts to their exact equivalents in this codebase:</p>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Angular Concept</th>
+        <th>Galaxium / React Equivalent</th>
+        <th>Codebase Location</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>@Component()</code> + HTML + SCSS</td>
+        <td>TSX functional component + JSX + Tailwind utility classes</td>
+        <td><code>src/components/flights/FlightBoard.tsx</code></td>
+      </tr>
+      <tr>
+        <td><code>@Input()</code> / <code>@Output()</code></td>
+        <td>Typed Props and callback functions</td>
+        <td><code>src/components/bookings/HoldCard.tsx</code></td>
+      </tr>
+      <tr>
+        <td><code>@Injectable()</code> + RxJS BehaviorSubject</td>
+        <td>React Context + Custom hook (<code>useUser()</code>)</td>
+        <td><code>src/hooks/useUser.tsx</code></td>
+      </tr>
+      <tr>
+        <td>Signals / <code>ngOnInit()</code> / <code>ngOnChanges()</code></td>
+        <td><code>useState()</code> and <code>useEffect()</code> hooks</td>
+        <td><code>src/pages/Flights.tsx</code></td>
+      </tr>
+      <tr>
+        <td><code>HttpClient</code> + Interceptors</td>
+        <td>Axios client with response interceptors</td>
+        <td><code>src/services/api.ts</code></td>
+      </tr>
+      <tr>
+        <td><code>RouterModule</code> / <code>router-outlet</code></td>
+        <td><code>react-router-dom</code> (<code>BrowserRouter</code>, <code>Routes</code>)</td>
+        <td><code>src/App.tsx</code></td>
+      </tr>
+      <tr>
+        <td><code>*ngIf</code>, <code>*ngFor</code></td>
+        <td>Conditional JSX (<code>{condition &amp;&amp; ...}</code>), array <code>.map()</code></td>
+        <td><code>src/pages/Home.tsx</code></td>
+      </tr>
+      <tr>
+        <td>Pipes (<code>date</code>, <code>currency</code>)</td>
+        <td>Pure formatter utility functions</td>
+        <td><code>src/utils/formatters.ts</code></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>2. Directory Structure Overview</h2>
+  <pre><code>booking_system_frontend/
+├── src/
+│   ├── main.tsx              # React 19 entry point and DOM root render
+│   ├── App.tsx               # Route definitions &amp; UserProvider wrapper
+│   ├── pages/                # Route-level view components
+│   │   ├── Home.tsx          # Landing page (hero + 3D solar system)
+│   │   ├── Flights.tsx       # Flight search, filtering &amp; booking board
+│   │   ├── MyBookings.tsx    # User portal (active bookings &amp; pending holds)
+│   │   └── DestinationDetail.tsx # Planet lore, facts, &amp; scheduled departures
+│   ├── components/           # Reusable UI component blocks
+│   │   ├── bookings/         # BookingModal, HoldCard, HoldRing, BookingCard
+│   │   ├── flights/          # FlightBoard, FlightFilters, SeatMeter
+│   │   ├── user/             # UserIdentification (login/registration modal)
+│   │   ├── layout/           # Header, Layout, Starfield background
+│   │   ├── common/           # Button, Modal, Input primitives
+│   │   └── solar/            # Three.js 3D Solar System map integration
+│   ├── hooks/                # React hooks (useUser, useCountdown)
+│   ├── services/             # Axios API client, endpoints, error interceptors
+│   ├── types/                # Shared TypeScript models and interfaces
+│   └── utils/                # Date/currency formatters, holdStorage helpers
+├── tailwind.config.js        # Theme tokens (space-dark, cosmic-purple, etc.)
+└── vite.config.ts            # Vite config &amp; dev server proxy (/api -&gt; :8001)</code></pre>
+
+  <h2>3. Webpage UI to Component Mapping</h2>
+
+  <h3>A. Landing Page (<code>/</code>)</h3>
+  <ul>
+    <li><strong>Entry View:</strong> <code>src/pages/Home.tsx</code></li>
+    <li><strong>3D Solar System Hero:</strong> <code>src/components/solar/SolarSystemMap.tsx</code> renders an interactive orbital map with real-time flight markers using Three.js and <code>@react-three/fiber</code>.</li>
+    <li><strong>Destination Cards:</strong> Displays the 7 interplanetary destinations defined in <code>src/data/destinations.ts</code>.</li>
+  </ul>
+
+  <h3>B. Flight Search &amp; Booking (<code>/flights</code>)</h3>
+  <ul>
+    <li><strong>Entry View:</strong> <code>src/pages/Flights.tsx</code></li>
+    <li><strong>Filter Controls:</strong> <code>src/components/flights/FlightFilters.tsx</code> manages search query, route categories (Inner, Outer, Moons), time periods, and sort order.</li>
+    <li><strong>Flight Schedule:</strong> <code>src/components/flights/FlightBoard.tsx</code> renders flights with expandable rows detailing cabin class availability and seat meters.</li>
+  </ul>
+
+  <h3>C. Booking &amp; Hold Flow (Modal)</h3>
+  <ul>
+    <li><strong>Modal Stepper:</strong> <code>src/components/bookings/BookingModal.tsx</code> coordinates a 3-step checkout:
+      <ol>
+        <li><strong>Cabin Selection:</strong> Chooses Economy, Business, or Galaxium Class.</li>
+        <li><strong>Price Quote:</strong> Calls <code>POST /quotes</code> via <code>createQuote()</code>.</li>
+        <li><strong>Seat Hold:</strong> Calls <code>POST /quotes/{id}/holds</code> via <code>createHold()</code>. Renders a live 15-minute countdown ring (<code>src/components/bookings/HoldRing.tsx</code>) and persists hold data locally.</li>
+      </ol>
+    </li>
+  </ul>
+
+  <h3>D. User Portal &amp; Booking Management (<code>/bookings</code>)</h3>
+  <ul>
+    <li><strong>Entry View:</strong> <code>src/pages/MyBookings.tsx</code></li>
+    <li><strong>Pending Holds:</strong> <code>src/components/bookings/HoldCard.tsx</code> renders active holds with live countdown timers, enabling users to confirm (<code>POST /holds/{id}/confirm</code>) or release (<code>POST /holds/{id}/release</code>).</li>
+    <li><strong>Confirmed Bookings:</strong> Displays active and past itineraries with cancellation capabilities.</li>
+  </ul>
+
+  <h2>4. State Management and Persistence</h2>
+  <ul>
+    <li><strong>User Session (<code>UserContext</code>):</strong> Root context in <code>src/hooks/useUser.tsx</code>. Stores the active user in <code>localStorage</code> under <code>galaxium_user</code>. Access across components using <code>const { user, setUser, logout } = useUser()</code>.</li>
+    <li><strong>Seat Holds Storage:</strong> Stored per user in <code>localStorage</code> under <code>galaxium_holds_${userId}</code> via <code>src/utils/holdStorage.ts</code>.</li>
+  </ul>
+
+  <h2>5. Critical API &amp; Architecture Gotchas</h2>
+
+  <div class="callout callout-warning">
+    <div class="callout-title">Do not rely on HTTP status codes for errors</div>
+    <p>Backend endpoints return Union types (<code>Data | ErrorResponse</code>) with HTTP 200. Always check <code>response.success === false</code> or use <code>isErrorResponse(response)</code> from <code>src/services/api.ts</code>.</p>
+  </div>
+
+  <div class="callout callout-warning">
+    <div class="callout-title">Python Proxy swallows Java Hold Service errors</div>
+    <p>The Python backend proxies quote and hold operations to the Java Spring Boot service. If the Java service returns 404/500, the proxy returns HTTP 200 with <code>{"error": "..."}</code>. Use <code>assertNotProxyError()</code> to validate payloads.</p>
+  </div>
+
+  <div class="callout">
+    <div class="callout-title">Strict Name and ID validation</div>
+    <p>Booking operations strictly validate both <code>user_id</code> and <code>name</code> simultaneously; mismatched names will be rejected by the backend.</p>
+  </div>
+
+  <h2>6. Styling System</h2>
+  <p>The app uses custom space-themed tokens defined in <code>tailwind.config.js</code> instead of standard Tailwind color names:</p>
+  <ul>
+    <li><code>space-dark</code> (<code>#030712</code>): Primary app background</li>
+    <li><code>space-blue</code> (<code>#0A1929</code>): Panel and card surface background</li>
+    <li><code>cosmic-purple</code> (<code>#6366F1</code>): Action buttons, primary focus</li>
+    <li><code>nebula-pink</code> (<code>#EC4899</code>): Accent highlights, error states</li>
+    <li><code>alien-green</code> (<code>#10B981</code>): Success badges, available seats</li>
+    <li><code>solar-orange</code> (<code>#F59E0B</code>): Hold expiration warnings</li>
+    <li><code>star-white</code> (<code>#F9FAFB</code>): Primary text color</li>
+  </ul>
+
+  <h2>7. Essential Commands</h2>
+  <pre><code># Install dependencies
+npm install
+
+# Start development server on port 5173 (proxies /api to :8001)
+npm run dev
+
+# Run TypeScript compilation and production build
+npm run build
+
+# Run ESLint validation
+npm run lint
+
+# Run Vitest test suite
+npm run test</code></pre>
+
+  <footer class="footer">Made with IBM Bob</footer>
+</div>
+</body>
+</html>

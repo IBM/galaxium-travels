@@ -80,6 +80,23 @@ class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class CancellationPreview(BaseModel):
+    """Estimated refund breakdown if a booking were cancelled now. No money moves."""
+    policy_tier: str
+    policy_badge: str
+    price_paid: int
+    refund_amount: int  # Returned to original payment
+    fee_amount: int  # Cancellation fee kept by the airline
+    travel_credit_amount: int  # Returned as travel credit
+    forfeit_amount: int  # price_paid - refund - fee - credit
+    refund_percent: int
+    fee_percent: int
+    credit_percent: int
+    forfeit_percent: int
+    departure_time: str  # As stored on the flight
+    days_to_departure: float
+
+
 class ErrorResponse(BaseModel):
     success: bool = False
     error: str
