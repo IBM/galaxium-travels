@@ -67,6 +67,19 @@ class BookingOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class CancellationPreview(BaseModel):
+    """What a traveller would get back if they cancelled a booking now. Amounts are in credits."""
+    booking_id: int
+    price_paid: int
+    tier: str  # full_refund | partial_refund | credit_only | non_refundable
+    tier_label: str
+    policy_text: str
+    refund_amount: int
+    fee_amount: int
+    credit_amount: int
+    not_returned_amount: int
+
+
 class UserRegistration(BaseModel):
     name: str
     email: str

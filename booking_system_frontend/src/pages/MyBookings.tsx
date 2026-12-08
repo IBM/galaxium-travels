@@ -1,10 +1,19 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { Booking, Flight, StoredHold, ErrorResponse } from '../types';
+import type { Booking, CancellationPreview, Flight, StoredHold, ErrorResponse } from '../types';
 import { LoadingSpinner, Modal, Button, PlanetOrb } from '../components/common';
 import { BookingCard } from '../components/bookings/BookingCard';
+import { CancellationBreakdown } from '../components/bookings/CancellationBreakdown';
 import { HoldCard } from '../components/bookings/HoldCard';
-import { getUserBookings, getFlights, cancelBooking, getHold, isErrorResponse } from '../services/api';
+import {
+  getUserBookings,
+  getFlights,
+  cancelBooking,
+  getCancellationPreview,
+  getHold,
+  isErrorResponse,
+} from '../services/api';
+import { formatCurrency } from '../utils/formatters';
 import { getStoredHolds, removeHold } from '../utils/holdStorage';
 import { useUser } from '../hooks/useUserContext';
 import toast from 'react-hot-toast';
@@ -20,6 +29,10 @@ export const MyBookings = () => {
   const [cancellingId, setCancellingId] = useState<number | null>(null);
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [bookingToCancel, setBookingToCancel] = useState<number | null>(null);
+  const [preview, setPreview] = useState<CancellationPreview | null>(null);
+  const [previewStatus, setPreviewStatus] = useState<'loading' | 'loaded' | 'failed'>('loading');
+  // Identifies the latest preview request so a late response for a closed or replaced dialog is ignored.
+  const previewRequestId = useRef(0);
 
   const loadHolds = useCallback(async () => {
     if (!user) return;
@@ -89,15 +102,36 @@ export const MyBookings = () => {
   }, [user, navigate, loadData]);
 
   const handleCancelClick = (bookingId: number) => {
+    const requestId = ++previewRequestId.current;
     setBookingToCancel(bookingId);
+    setPreview(null);
+    setPreviewStatus('loading');
     setShowCancelModal(true);
+
+    getCancellationPreview(bookingId)
+      .then((data) => {
+        if (requestId !== previewRequestId.current) return;
+        setPreview(data);
+        setPreviewStatus('loaded');
+      })
+      .catch(() => {
+        if (requestId !== previewRequestId.current) return;
+        setPreviewStatus('failed');
+      });
+  };
+
+  const closeCancelModal = () => {
+    previewRequestId.current++;
+    setShowCancelModal(false);
+    setPreview(null);
   };
 
   const handleConfirmCancel = async () => {
     if (!bookingToCancel) return;
 
+    const refundAmount = preview?.refund_amount ?? 0;
     setCancellingId(bookingToCancel);
-    setShowCancelModal(false);
+    closeCancelModal();
 
     try {
       const result = await cancelBooking(bookingToCancel);
@@ -107,7 +141,11 @@ export const MyBookings = () => {
         return;
       }
 
-      toast.success('Booking cancelled successfully');
+      toast.success(
+        refundAmount > 0
+          ? `Booking cancelled. ${formatCurrency(refundAmount)} refund initiated.`
+          : 'Booking cancelled successfully'
+      );
       loadData();
     } catch (err) {
       const error = err as ErrorResponse;
@@ -231,16 +269,24 @@ export const MyBookings = () => {
       {/* Cancel Confirmation Modal */}
       <Modal
         isOpen={showCancelModal}
-        onClose={() => setShowCancelModal(false)}
+        onClose={closeCancelModal}
         title="Cancel Booking"
         size="sm"
       >
         <div className="space-y-4">
+          {previewStatus === 'loading' && <LoadingSpinner size="sm" text="Checking the cancellation policy..." />}
+          {previewStatus === 'loaded' && preview && <CancellationBreakdown preview={preview} />}
+          {previewStatus === 'failed' && (
+            <p className="text-sm text-star-white/70">
+              We could not load your refund details. Refunds depend on how close the departure is, and
+              cancelling cannot be undone. You can still cancel this booking.
+            </p>
+          )}
           <p className="text-sm text-star-white/70">
             Are you sure you want to cancel this booking? This action cannot be undone.
           </p>
           <div className="flex justify-end gap-3 pt-2">
-            <Button variant="secondary" onClick={() => setShowCancelModal(false)}>
+            <Button variant="secondary" onClick={closeCancelModal}>
               Keep booking
             </Button>
             <Button variant="danger" onClick={handleConfirmCancel}>

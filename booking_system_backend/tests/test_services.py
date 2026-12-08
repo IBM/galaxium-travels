@@ -3,6 +3,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from datetime import datetime, timedelta, timezone
+
 from models import Booking, Flight, User
 from schemas import ErrorResponse
 from services import booking, flight, user
@@ -971,3 +973,122 @@ class TestFlightFiltering:
 
         results = flight.list_flights(db_session, min_price=10000000)
         assert len(results) == 0
+
+
+class TestCancellationPreview:
+    """Test get_cancellation_preview tiers, date formats and errors."""
+
+    NOW = datetime(2030, 1, 1, 12, 0, tzinfo=timezone.utc)
+    PRICE = 1000001  # does not divide evenly by 100
+
+    def _make_booking(self, db_session, departure_time, status="booked", price=PRICE):
+        db_session.add(User(name="Test User", email="test@example.com"))
+        db_session.add(Flight(
+            origin="Earth", destination="Mars",
+            departure_time=departure_time, arrival_time="2099-01-01 17:00",
+            base_price=1000000,
+            economy_seats_available=4, business_seats_available=3, galaxium_seats_available=1
+        ))
+        db_session.commit()
+        user_obj = db_session.query(User).first()
+        flight_obj = db_session.query(Flight).first()
+        db_session.add(Booking(
+            user_id=user_obj.user_id, flight_id=flight_obj.flight_id, status=status,
+            booking_time="2029-12-01 10:00", seat_class="economy", price_paid=price
+        ))
+        db_session.commit()
+        return db_session.query(Booking).first()
+
+    def _preview(self, db_session, time_to_departure):
+        departure = (self.NOW + time_to_departure).strftime("%Y-%m-%d %H:%M")
+        booking_obj = self._make_booking(db_session, departure)
+        result = booking.get_cancellation_preview(db_session, booking_obj.booking_id, now=self.NOW)
+        assert not isinstance(result, ErrorResponse)
+        assert (result.refund_amount + result.fee_amount + result.credit_amount
+                + result.not_returned_amount) == self.PRICE
+        return result
+
+    def test_full_refund_at_exactly_7_days(self, db_session):
+        result = self._preview(db_session, timedelta(days=7))
+        assert result.tier == "full_refund"
+        assert result.refund_amount == self.PRICE
+        assert result.fee_amount == result.credit_amount == result.not_returned_amount == 0
+
+    def test_partial_refund_just_under_7_days(self, db_session):
+        result = self._preview(db_session, timedelta(days=7) - timedelta(minutes=1))
+        assert result.tier == "partial_refund"
+        assert result.refund_amount == 750001  # rounding remainder goes to the refund
+        assert result.fee_amount == 100000
+        assert result.credit_amount == 150000
+        assert result.not_returned_amount == 0
+
+    def test_partial_refund_at_exactly_3_days(self, db_session):
+        assert self._preview(db_session, timedelta(days=3)).tier == "partial_refund"
+
+    def test_credit_only_just_under_3_days(self, db_session):
+        result = self._preview(db_session, timedelta(days=3) - timedelta(minutes=1))
+        assert result.tier == "credit_only"
+        assert result.refund_amount == 0
+        assert result.fee_amount == 500001  # rounding remainder goes to the first dominant share
+        assert result.credit_amount == 500000
+        assert result.not_returned_amount == 0
+
+    def test_credit_only_at_exactly_1_day(self, db_session):
+        assert self._preview(db_session, timedelta(days=1)).tier == "credit_only"
+
+    def test_non_refundable_just_under_1_day(self, db_session):
+        result = self._preview(db_session, timedelta(days=1) - timedelta(minutes=1))
+        assert result.tier == "non_refundable"
+        assert result.refund_amount == result.fee_amount == result.credit_amount == 0
+        assert result.not_returned_amount == self.PRICE
+
+    def test_non_refundable_after_departure(self, db_session):
+        result = self._preview(db_session, timedelta(days=-2))
+        assert result.tier == "non_refundable"
+        assert result.not_returned_amount == self.PRICE
+
+    def test_seed_format_with_z_suffix(self, db_session):
+        booking_obj = self._make_booking(db_session, "2099-01-01T08:00:00Z")
+        result = booking.get_cancellation_preview(db_session, booking_obj.booking_id, now=self.NOW)
+        assert not isinstance(result, ErrorResponse)
+        assert result.tier == "full_refund"
+
+    def test_naive_departure_is_treated_as_utc(self, db_session):
+        # 2030-01-02 12:30 UTC is 24h30m after NOW (credit tier); a +02:00 reading would be 22h30m.
+        booking_obj = self._make_booking(db_session, "2030-01-02 12:30")
+        result = booking.get_cancellation_preview(db_session, booking_obj.booking_id, now=self.NOW)
+        assert not isinstance(result, ErrorResponse)
+        assert result.tier == "credit_only"
+
+    def test_default_now_uses_current_time(self, db_session):
+        booking_obj = self._make_booking(db_session, "2099-01-01 09:00")
+        result = booking.get_cancellation_preview(db_session, booking_obj.booking_id)
+        assert not isinstance(result, ErrorResponse)
+        assert result.tier == "full_refund"
+
+    def test_booking_not_found(self, db_session):
+        result = booking.get_cancellation_preview(db_session, 999, now=self.NOW)
+        assert isinstance(result, ErrorResponse)
+        assert result.error_code == "BOOKING_NOT_FOUND"
+
+    def test_already_cancelled(self, db_session):
+        booking_obj = self._make_booking(db_session, "2099-01-01 09:00", status="cancelled")
+        result = booking.get_cancellation_preview(db_session, booking_obj.booking_id, now=self.NOW)
+        assert isinstance(result, ErrorResponse)
+        assert result.error_code == "ALREADY_CANCELLED"
+
+    def test_flight_not_found(self, db_session):
+        booking_obj = self._make_booking(db_session, "2099-01-01 09:00")
+        db_session.query(Flight).delete()
+        db_session.commit()
+        result = booking.get_cancellation_preview(db_session, booking_obj.booking_id, now=self.NOW)
+        assert isinstance(result, ErrorResponse)
+        assert result.error_code == "FLIGHT_NOT_FOUND"
+
+    def test_preview_is_read_only(self, db_session):
+        booking_obj = self._make_booking(db_session, "2099-01-01 09:00")
+        booking.get_cancellation_preview(db_session, booking_obj.booking_id, now=self.NOW)
+        db_session.refresh(booking_obj)
+        flight_obj = db_session.query(Flight).first()
+        assert booking_obj.status == "booked"
+        assert flight_obj.economy_seats_available == 4
