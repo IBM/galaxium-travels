@@ -1,10 +1,18 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { Booking, Flight, StoredHold, ErrorResponse } from '../types';
+import type { Booking, CancellationPreview, Flight, StoredHold, ErrorResponse } from '../types';
 import { LoadingSpinner, Modal, Button, PlanetOrb } from '../components/common';
 import { BookingCard } from '../components/bookings/BookingCard';
+import { CancellationPreviewPanel } from '../components/bookings/CancellationPreviewPanel';
 import { HoldCard } from '../components/bookings/HoldCard';
-import { getUserBookings, getFlights, cancelBooking, getHold, isErrorResponse } from '../services/api';
+import {
+  getUserBookings,
+  getFlights,
+  cancelBooking,
+  getCancellationPreview,
+  getHold,
+  isErrorResponse,
+} from '../services/api';
 import { getStoredHolds, removeHold } from '../utils/holdStorage';
 import { useUser } from '../hooks/useUserContext';
 import toast from 'react-hot-toast';
@@ -20,6 +28,10 @@ export const MyBookings = () => {
   const [cancellingId, setCancellingId] = useState<number | null>(null);
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [bookingToCancel, setBookingToCancel] = useState<number | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewData, setPreviewData] = useState<CancellationPreview | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const previewRequestId = useRef(0);
 
   const loadHolds = useCallback(async () => {
     if (!user) return;
@@ -88,9 +100,29 @@ export const MyBookings = () => {
     loadData();
   }, [user, navigate, loadData]);
 
-  const handleCancelClick = (bookingId: number) => {
+  const handleCancelClick = async (bookingId: number) => {
+    const requestId = ++previewRequestId.current;
     setBookingToCancel(bookingId);
+    setPreviewData(null);
+    setPreviewError(null);
+    setPreviewLoading(true);
     setShowCancelModal(true);
+
+    // The preview is informational: a failure must never prevent cancelling.
+    try {
+      const result = await getCancellationPreview(bookingId);
+      if (requestId !== previewRequestId.current) return;
+      if (isErrorResponse(result)) {
+        setPreviewError(result.details || result.error);
+      } else {
+        setPreviewData(result);
+      }
+    } catch {
+      if (requestId !== previewRequestId.current) return;
+      setPreviewError('Could not load the refund estimate.');
+    } finally {
+      if (requestId === previewRequestId.current) setPreviewLoading(false);
+    }
   };
 
   const handleConfirmCancel = async () => {
@@ -239,6 +271,7 @@ export const MyBookings = () => {
           <p className="text-sm text-star-white/70">
             Are you sure you want to cancel this booking? This action cannot be undone.
           </p>
+          <CancellationPreviewPanel preview={previewData} isLoading={previewLoading} error={previewError} />
           <div className="flex justify-end gap-3 pt-2">
             <Button variant="secondary" onClick={() => setShowCancelModal(false)}>
               Keep booking

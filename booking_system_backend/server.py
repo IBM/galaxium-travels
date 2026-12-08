@@ -12,6 +12,7 @@ from db import get_db, init_db
 from schemas import (
     BookingOut,
     BookingRequest,
+    CancellationPreview,
     ErrorResponse,
     FlightOut,
     UserOut,
@@ -170,6 +171,20 @@ def book_flight_endpoint(request: BookingRequest, db: Session = Depends(get_db))
 def get_user_bookings(user_id: int, db: Session = Depends(get_db)):
     """Retrieve all bookings for a specific user by user_id."""
     return booking.get_bookings(db, user_id)
+
+
+@app.get("/bookings/{booking_id}/cancellation-preview", response_model=CancellationPreview, tags=["Bookings"])
+def get_cancellation_preview_endpoint(booking_id: int, db: Session = Depends(get_db)):
+    """Preview the estimated refund, fee, travel credit and forfeited amount if a booking were cancelled now.
+
+    Estimate only: nothing is cancelled and no money moves.
+    Raises 404 if the booking is not found, 409 if already cancelled.
+    """
+    result = booking.get_cancellation_preview(db, booking_id)
+    if isinstance(result, ErrorResponse):
+        status = 404 if result.error_code in ("BOOKING_NOT_FOUND", "FLIGHT_NOT_FOUND") else 409
+        raise HTTPException(status_code=status, detail=result.model_dump())
+    return result
 
 
 @app.post("/cancel/{booking_id}", response_model=BookingOut, tags=["Bookings"])
