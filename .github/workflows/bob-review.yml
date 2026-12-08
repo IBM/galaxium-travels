@@ -4,6 +4,10 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
 
+defaults:
+  run:
+    shell: bash # -eo pipefail, so `bob run … | tee` fails when Bob fails
+
 jobs:
   review:
     name: Bob reviews this PR
@@ -29,7 +33,7 @@ jobs:
           node-version: '22'
 
       - name: Install Bob Shell
-        run: curl -fsSL https://bob.ibm.com/download/bobshell.sh | bash -s -- --pm npm
+        run: npm install -g @ibm/bob
 
       - name: Fetch PR diff
         env:
